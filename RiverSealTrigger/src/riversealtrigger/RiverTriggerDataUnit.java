@@ -9,11 +9,12 @@ import PamUtils.time.CalendarControl;
 import PamguardMVC.DataUnitBaseData;
 import PamguardMVC.PamDataBlock;
 import PamguardMVC.PamDataUnit;
+import riversealtrigger.zones.ZonedDataUnit;
 import tritechgemini.detect.DetectedRegion;
 import tritechplugins.detect.track.TrackChain;
 import tritechplugins.detect.track.TrackLinkDataUnit;
 
-public class RiverTriggerDataUnit extends PamDataUnit<PamDataUnit, PamDataUnit> implements PamDetection {
+public class RiverTriggerDataUnit extends PamDataUnit<PamDataUnit, PamDataUnit> implements PamDetection, ZonedDataUnit {
 
 	private double triggerX, triggerY;
 	private double endX, endY; // end points of trigger when it extends over time. 
@@ -21,6 +22,7 @@ public class RiverTriggerDataUnit extends PamDataUnit<PamDataUnit, PamDataUnit> 
 	private long triggerEnd;
 	private DataUnitBaseData basicData;
 	private ArrayList<Long> trackUIDs = new ArrayList();
+	private String zoneName;
 
 	public double getTriggerX() {
 		return triggerX;
@@ -34,10 +36,11 @@ public class RiverTriggerDataUnit extends PamDataUnit<PamDataUnit, PamDataUnit> 
 		return trackDataUnits;
 	}
 
-	public RiverTriggerDataUnit(long timeMilliseconds, double x, double y, TrackLinkDataUnit trackUnit) {
+	public RiverTriggerDataUnit(long timeMilliseconds, double x, double y, TrackLinkDataUnit trackUnit, String zoneName) {
 		super(timeMilliseconds);
 		this.triggerX = endX = x;
 		this.triggerY = endY = y;
+		this.zoneName = zoneName;
 		trackDataUnits = new ArrayList<>();
 		triggerEnd = timeMilliseconds;
 		if (trackUnit != null) {
@@ -180,6 +183,11 @@ public class RiverTriggerDataUnit extends PamDataUnit<PamDataUnit, PamDataUnit> 
 			}
 		}
 		return false;
+	}
+
+	@Override
+	public String getZoneName() {
+		return zoneName;
 	}
 
 

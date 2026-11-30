@@ -17,10 +17,11 @@ import PamView.dialog.PamDialog;
 import PamView.dialog.PamGridBagContraints;
 import PamView.dialog.SourcePanel;
 import PamguardMVC.PamDataBlock;
+import riversealtrigger.RiverRegionThresholds;
 import riversealtrigger.RiverTriggerParams;
-import riversealtrigger.RiverTriggerParams.RiverRegionThresholds;
 import tritechplugins.detect.track.TrackLinkDataUnit;
 
+@Deprecated
 public class RiverTriggerDialog extends PamDialog {
 
 	private SourcePanel dataSource;
@@ -37,7 +38,7 @@ public class RiverTriggerDialog extends PamDialog {
 		super(parentFrame, "River Trigger Settings", true);
 		dataSource = new SourcePanel(this, TrackLinkDataUnit.class, false, true);
 
-		nRegions = RiverTriggerParams.regionNames.length;
+//		nRegions = RiverTriggerParams.regionNames.length;
 		
 		riverFlow = new JTextField(4);
 		minDirection = new JTextField(4);
@@ -119,7 +120,7 @@ public class RiverTriggerDialog extends PamDialog {
 			c.gridx = 0;
 			c.gridy++;
 			c.gridwidth = 1;
-			sPanel.add(new JLabel(RiverTriggerParams.regionNames[i], JLabel.RIGHT), c);
+//			sPanel.add(new JLabel(RiverTriggerParams.regionNames[i], JLabel.RIGHT), c);
 			c.gridwidth = 1;
 			c.gridx = 0;
 			c.gridy++;
@@ -175,15 +176,15 @@ public class RiverTriggerDialog extends PamDialog {
 		dataSource.setSource(params.dataSourceName);
 		riverFlow.setText(String.format("%3.1f", params.flowDirection));
 		minDirection.setText(String.format("%3.1f", params.minUpstreamDirection));
-		for (int i = 0; i < nRegions; i++) {
-			RiverRegionThresholds regionTh = params.getRegionThreshold(i);
-			minLinkScore[i].setText(String.format("%3.2f", regionTh.minLinkScore));
-			minLength[i].setText(String.format("%3.2f", regionTh.minLength));
-			minRSize[i].setText(String.format("%3.2f", regionTh.minRSize));
-		}
-		ignorePoint.setXY(params.getIgnorePoint());
-		triggerPoint.setXY(params.getTriggerPoint());
-		midStreamPoint.setXY(params.getMidRiverRange());
+//		for (int i = 0; i < nRegions; i++) {
+//			RiverRegionThresholds regionTh = params.getRegionThreshold(i);
+//			minLinkScore[i].setText(String.format("%3.2f", regionTh.minLinkScore));
+//			minLength[i].setText(String.format("%3.2f", regionTh.minLength));
+//			minRSize[i].setText(String.format("%3.2f", regionTh.minRSize));
+//		}
+//		ignorePoint.setXY(params.getIgnorePoint());
+//		triggerPoint.setXY(params.getTriggerPoint());
+//		midStreamPoint.setXY(params.getMidRiverRange());
 	}
 
 	@Override
@@ -193,36 +194,36 @@ public class RiverTriggerDialog extends PamDialog {
 			return false;
 		}
 		params.dataSourceName = source.getLongDataName();
-		try {
-			params.flowDirection = Double.valueOf(riverFlow.getText());
-			params.minUpstreamDirection = Double.valueOf(minDirection.getText());
-			for (int i = 0; i < nRegions; i++) {
-				RiverRegionThresholds regionTh = params.getRegionThreshold(i);
-				regionTh.minLinkScore = Double.valueOf(minLinkScore[i].getText());
-				regionTh.minLength = Double.valueOf(minLength[i].getText());
-				regionTh.minRSize = Double.valueOf(minRSize[i].getText());
-			}
-		}
-		catch (NumberFormatException e) {
-			return showWarning("Invalid numeric parameter in dialog");
-		}
+//		try {
+//			params.flowDirection = Double.valueOf(riverFlow.getText());
+//			params.minUpstreamDirection = Double.valueOf(minDirection.getText());
+//			for (int i = 0; i < nRegions; i++) {
+//				RiverRegionThresholds regionTh = params.getRegionThreshold(i);
+//				regionTh.minLinkScore = Double.valueOf(minLinkScore[i].getText());
+//				regionTh.minLength = Double.valueOf(minLength[i].getText());
+//				regionTh.minRSize = Double.valueOf(minRSize[i].getText());
+//			}
+//		}
+//		catch (NumberFormatException e) {
+//			return showWarning("Invalid numeric parameter in dialog");
+//		}
 		double[] xy = ignorePoint.getXY();
 		if (xy == null) {
 			return showWarning("No ignore line set");
 		}
-		params.setIgnorePoint(xy);
-		
-		xy = triggerPoint.getXY();
-		if (xy == null) {
-			return showWarning("No trigger line set");
-		}
-		params.setTriggerPoint(xy);
-		
-		double[] rr = midStreamPoint.getXY();
-		if (rr == null) {
-			return showWarning("River bank areas not defined");
-		}
-		params.setMidRiverRange(rr);
+//		params.setIgnorePoint(xy);
+//		
+//		xy = triggerPoint.getXY();
+//		if (xy == null) {
+//			return showWarning("No trigger line set");
+//		}
+//		params.setTriggerPoint(xy);
+//		
+//		double[] rr = midStreamPoint.getXY();
+//		if (rr == null) {
+//			return showWarning("River bank areas not defined");
+//		}
+//		params.setMidRiverRange(rr);
 		
 		return true;
 	}

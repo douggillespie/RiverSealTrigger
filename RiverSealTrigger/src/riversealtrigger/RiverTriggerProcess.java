@@ -12,11 +12,12 @@ import PamguardMVC.PamDataBlock;
 import PamguardMVC.PamDataUnit;
 import PamguardMVC.PamObservable;
 import PamguardMVC.PamProcess;
-import riversealtrigger.RiverTriggerParams.RiverRegionThresholds;
+import jsonStorage.JSONSQLWrapper;
 import riversealtrigger.logging.RiverTriggerLogging;
 import riversealtrigger.swing.RiverTriggerGraphics;
 import riversealtrigger.swing.RiverTriggerSymbolManager;
 import riversealtrigger.swing.TriggerDisplayProvider;
+import riversealtrigger.zones.TriggerZone;
 import tritechgemini.detect.DetectedRegion;
 import tritechplugins.acquire.TritechAcquisition;
 import tritechplugins.detect.threshold.ThresholdDetector;
@@ -48,6 +49,7 @@ public class RiverTriggerProcess extends PamProcess {
 		outputData.SetLogging(new RiverTriggerLogging(outputData));
 		outputData.setOverlayDraw(new RiverTriggerGraphics(riverTriggerControl));
 		outputData.setPamSymbolManager(new RiverTriggerSymbolManager(outputData));
+		outputData.setJSONDataSource(new JSONSQLWrapper(new RiverTriggerLogging(outputData)));
 
 		this.addOutputDataBlock(outputData);
 
@@ -60,6 +62,7 @@ public class RiverTriggerProcess extends PamProcess {
 		RiverTriggerParams params = riverTriggerControl.getTriggerParams();
 		PamDataBlock source = PamController.getInstance().getDataBlockByLongName(params.dataSourceName);
 		setParentDataBlock(source);
+
 	}
 
 	@Override
@@ -79,13 +82,11 @@ public class RiverTriggerProcess extends PamProcess {
 	}
 
 	private void updatedTrack(TrackLinkDataUnit track) {
-		boolean isTrig = isTrigger(track); 
-		if (isTrig == false) {
+		TriggerZone triggerZone = isTrigger(track); 
+		if (triggerZone == null) {
 			return;
 		}
-		
-		
-		
+				
 		RiverTriggerDataUnit currentTrigger = currentTriggers.get(track);
 		DetectedRegion lastPt = track.getTrackChain().getLastRegion();
 
@@ -98,7 +99,7 @@ public class RiverTriggerProcess extends PamProcess {
 //			System.out.printf("Creating trigger from track UID %d at %s\n", track.getUID(), 
 //					PamCalendar.formatDBDateTime(track.getTimeMilliseconds(),  true));
 			// all now needs to be done on absolute coordinates. 
-			currentTrigger = new RiverTriggerDataUnit(lastPt.getTimeMilliseconds(), xy[0], xy[1], track);
+			currentTrigger = new RiverTriggerDataUnit(lastPt.getTimeMilliseconds(), xy[0], xy[1], track, triggerZone.getName());
 			currentTriggers.put(track, currentTrigger);
 			outputData.addPamData(currentTrigger);
 		}
@@ -171,46 +172,91 @@ public class RiverTriggerProcess extends PamProcess {
 //	}
 
 	/**
-	 * Get how far across the river the track is, i.e. is
-	 * it in one of the bank regions. 
+	 * See if the end of the track is in one of the trigger zones. Note
+	 * that if zones overlap, this is going to return the first zone that
+	 * the point is in, and ignore any subsequent ones in the list. 
 	 * @param track
-	 * @return
+	 * @return Trigger zone. 
 	 */
-	private int getRiverRegion(TrackLinkDataUnit track) {
-		/*
-		 *  need to rotate the track according to the flow angle
-		 *  then see if the y coordinate is outside the boundaries 
-		 *  Don't need rotated X, so only bother calculating Y
-		 */
+	private TriggerZone getRiverZone(TrackLinkDataUnit track) {
 		RiverTriggerParams trigParams = riverTriggerControl.getTriggerParams();
-		double angle = Math.toRadians(90-trigParams.flowDirection);
-		double sinAngle = Math.sin(angle);
-		double cosAngle = Math.cos(angle);
+		ArrayList<TriggerZone> zones = trigParams.getTriggerZones();
+		if (zones == null) {
+			return null;
+		}
 		TrackChain trackChain = track.getTrackChain();
 		DetectedRegion lastRegion = trackChain.getLastRegion();
-		double x = -Math.sin(lastRegion.getPeakBearing())*lastRegion.getPeakRange();
-		double y = Math.cos(lastRegion.getPeakBearing())*lastRegion.getPeakRange();
-		double newY = y*cosAngle-x*sinAngle;
-		double[] banks = trigParams.getMidRiverRange();
-		if (newY < banks[0] ||newY >= banks[1]) {
-			return RiverTriggerParams.RIVER_BANK;
+
+//		double x = -Math.sin(lastRegion.getPeakBearing())*lastRegion.getPeakRange();
+//		double y = Math.cos(lastRegion.getPeakBearing())*lastRegion.getPeakRange();
+		double x = lastRegion.getPeakX();
+		double y = lastRegion.getPeakY();		
+		/*
+		 * need to get the rotated positions, not the raw ones. This requires 
+		 * a reference back to the TrackLinkProcess. 
+		 */
+		TritechAcquisition tritechDaq = riverTriggerControl.getTritechAcquisition();
+		if (tritechDaq != null) {
+			double[] absXY = tritechDaq.getAbsoluteXY(lastRegion);
+			if (absXY != null) {
+				x = absXY[0];
+				y = absXY[1];
+			}
 		}
-		
-		return RiverTriggerParams.RIVER_MIDDLE;
+		for (TriggerZone zone : zones) {
+			if (zone.contains(x, y)) {
+				return zone;
+			}
+		}
+		return null;
+//		/*
+//		 *  need to rotate the track according to the flow angle
+//		 *  then see if the y coordinate is outside the boundaries 
+//		 *  Don't need rotated X, so only bother calculating Y
+//		 */
+//		double angle = Math.toRadians(90-trigParams.flowDirection);
+//		double sinAngle = Math.sin(angle);
+//		double cosAngle = Math.cos(angle);
+//		TrackChain trackChain = track.getTrackChain();
+//		DetectedRegion lastRegion = trackChain.getLastRegion();
+//		double x = -Math.sin(lastRegion.getPeakBearing())*lastRegion.getPeakRange();
+//		double y = Math.cos(lastRegion.getPeakBearing())*lastRegion.getPeakRange();
+//		double newY = y*cosAngle-x*sinAngle;
+//		double[] banks = trigParams.getMidRiverRange();
+//		if (newY < banks[0] ||newY >= banks[1]) {
+//			return RiverTriggerParams.RIVER_BANK;
+//		}
+//		
+//		return RiverTriggerParams.RIVER_MIDDLE;
 	}
 	
-	private boolean isTrigger(TrackLinkDataUnit track) {
+	/**
+	 * Work out if it's a trigger, and if it is, work out which trigger zone it's in
+	 * @param track
+	 * @return null if no trigger, or a zone if it is a trigger. 
+	 */
+	private TriggerZone isTrigger(TrackLinkDataUnit track) {
 		boolean complete = !track.isEmbryonic();
 //		if (track.getUID() == 11000001 && complete) {
 //			System.out.println("Track: " + track.getUID());
 //		}
-		if (complete & track.getUID() == 276000001) {
-			System.out.println("Complete track processing");
-		}
+//		if (complete & track.getUID() == 276000001) {
+//			System.out.println("Complete track processing");
+//		}
 		RiverTriggerParams trigParams = riverTriggerControl.getTriggerParams();
 		
-		int riverRegion = getRiverRegion(track);
-		RiverRegionThresholds regionThresholds = trigParams.getRegionThreshold(riverRegion); 
+		TriggerZone riverZone = getRiverZone(track);
+		if (riverZone == null) {
+			return null;
+		}
+		RiverRegionThresholds regionThresholds = riverZone.getRiverRegionThresholds(); 
+		/*
+		 * IF the track is still growing, then we only continue if we're in a zone that
+		 * wants immediate triggering. 
+		 */
+		if (track.isEmbryonic() && regionThresholds.triggerType == RiverRegionThresholds.TRIGGER_ONEND) {
+			return null;
+		}
 		
 		TrackChain trackChain = track.getTrackChain();
 		// check link quality. 
@@ -219,7 +265,7 @@ public class RiverTriggerProcess extends PamProcess {
 //			System.out.printf("Score for track %d length %d is %5.3f\n", 440002235, track.getTrackChain().getRegions().size(), q);
 //		}
 		if (q < regionThresholds.minLinkScore) {
-			return false;
+			return null;
 		}
 //		if (track.getUID() == 440002203) {
 //			System.out.printf("WTF is this track here ? for track %d is %5.3f\n", 440002203, q);
@@ -227,82 +273,26 @@ public class RiverTriggerProcess extends PamProcess {
 		// check size
 		double rSize = trackChain.getMeanRSize();
 		if (rSize < regionThresholds.minRSize) {
-			return false;
+			return null;
 		}
 		TrackVector trackVector = track.getTrackChain().getTrackVector();
 		if (trackVector == null) {
-			return false;
+			return null;
 		}
 		// check heading
 		double head = trackVector.getRelativeHeading(trigParams.flowDirection);
 		if (Math.abs(head) < trigParams.minUpstreamDirection) {
-			return false; // downstream
+			return null; // downstream
 		}
 		double len = track.getTrackChain().getEnd2EndMetres();
 		if (len < regionThresholds.minLength) {
-			return false;
+			return null;
 		}
-		DetectedRegion lastPoint = trackChain.getLastRegion();
-		
-		int zone = getTriggerZone(lastPoint);
-		if (zone == 0) {
-			// too far downstream to care. 
-			return false;
-		}
-		if (zone == 1) {
-			// in middle zone, so trigger if the track has ended. 
-			return complete;
-		}
-		// otherwise zone = 2 and we need to go for it!
-		return true;
-	}
-	
-	/**
-	 * Get the 'zone' for a point.<br>
-	 * 0 = downstream of the ignore line<br>
-	 * 1 = between the ignore and trigger immediately line<br>
-	 * 2 = upstream of the trigger immediately line
-	 * @param region
-	 * @return zone number: 0, 1, or 2
-	 */
-	private int getTriggerZone(DetectedRegion region) {
 
-		double x = -region.getPeakX();
-		double y = region.getPeakY();
-		// convert that to an absolute coordinate for that sonar. 
-		TritechAcquisition tritechDaq = riverTriggerControl.getTritechAcquisition();
-		if (tritechDaq != null) {
-			double[] absXY = tritechDaq.getAbsoluteXY(region);
-			if (absXY != null) {
-				x = absXY[0];
-				y = absXY[1];
-			}
-		}
+		// otherwise we're in a zone and nothing else seems wrong, so ...
+		return riverZone;
+	}
 		
-		return getTriggerZone(x, y);
-	}
-
-	/**
-	 * 
-	 * Get the 'zone' for a point.<br>
-	 * 0 = downstream of the ignore line<br>
-	 * 1 = between the ignore and trigger immediately line<br>
-	 * 2 = upstream of the trigger immediately line
-	 * @param peakX x Coordinate
-	 * @param peakY y Coordinate
-	 * @return zone number: 0, 1, or 2
-	 */
-	private int getTriggerZone(double peakX, double peakY) {
-		RiverTriggerParams params = riverTriggerControl.getTriggerParams();
-		if (isDownstream(params.getIgnorePoint(), peakX, peakY)) {
-			return 0;
-		}
-		if (isDownstream(params.getTriggerPoint(), peakX, peakY)) {
-			return 1;
-		}
-		return 2;
-	}
-	
 	/**
 	 * Get true if the xy coordinates are downstream of the given point 
 	 * based on the flow angle. 
