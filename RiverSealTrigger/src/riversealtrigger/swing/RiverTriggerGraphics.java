@@ -126,6 +126,10 @@ public class RiverTriggerGraphics extends SonarOverlayDraw {
 		SonarsPanelParams imageParams = rthiProj.getImagePanel().getSonarsPanel().getSonarsPanelParams();
 		ang += Math.toRadians(sonarPosition.getHead());
 		endAng += Math.toRadians(sonarPosition.getHead());
+		if (sonarPosition.isFlipLR()) {
+			ang *= -1;
+			endAng *=-1;
+		}
 
 		Coordinate3d pos = rthiProj.getCoord3d(r, ang,  0);
 		if (pos == null) {

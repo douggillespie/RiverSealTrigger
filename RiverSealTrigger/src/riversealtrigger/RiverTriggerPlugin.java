@@ -40,7 +40,7 @@ public class RiverTriggerPlugin implements PamPluginInterface {
 
 	@Override
 	public String getVersion() {
-		return "3.0";
+		return "3.1";
 	}
 
 	@Override

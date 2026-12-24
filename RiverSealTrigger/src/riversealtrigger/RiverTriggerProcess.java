@@ -275,6 +275,9 @@ public class RiverTriggerProcess extends PamProcess {
 		if (rSize < regionThresholds.minRSize) {
 			return null;
 		}
+		/*
+		 * Get the absolute heading for the track in transofrmed coordinates. 
+		 */
 		TrackVector trackVector = track.getTrackChain().getTrackVector();
 		if (trackVector == null) {
 			return null;
